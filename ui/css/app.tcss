@@ -1,0 +1,407 @@
+/* ============================================================
+   TagNote — Terminal UI Stylesheet
+   Dark terminal aesthetic: near-black bg, green/amber accents
+   ============================================================ */
+
+$bg:          #0d0d0d;
+$bg-panel:    #111111;
+$bg-raised:   #1a1a1a;
+$border:      #2a2a2a;
+$text:        #c8c8c8;
+$text-dim:    #555555;
+$text-bright: #e8e8e8;
+$accent:      #00cc66;
+$accent-dim:  #007a3d;
+$warning:     #ffaa00;
+$error:       #ff4444;
+$done:        #00cc66;
+$enriching:   #ffaa00;
+
+Screen {
+    background: $bg;
+    color: $text;
+}
+
+/* ── Top-level layout ─────────────────────────────── */
+
+MainScreen {
+    layout: vertical;
+    height: 100%;
+}
+
+#upper {
+    layout: horizontal;
+    height: 1fr;
+    min-height: 12;
+}
+
+#compose-section {
+    layout: vertical;
+    height: auto;
+    min-height: 9;
+    max-height: 14;
+    border-top: solid $border;
+}
+
+/* ── Sidebar (folder tree) ────────────────────────── */
+
+#sidebar {
+    width: 22;
+    min-width: 18;
+    border-right: solid $border;
+    background: $bg-panel;
+    padding: 0 1;
+    overflow-y: auto;
+}
+
+#sidebar-title {
+    color: $accent;
+    text-style: bold;
+    padding: 1 0 0 0;
+}
+
+FolderTree {
+    background: $bg-panel;
+    color: $text;
+    scrollbar-color: $border;
+    scrollbar-color-hover: $accent-dim;
+}
+
+FolderTree > .tree--guides {
+    color: $border;
+}
+
+FolderTree > .tree--guides-selected {
+    color: $accent-dim;
+}
+
+FolderTree:focus > .tree--cursor {
+    background: $accent-dim;
+    color: $bg;
+}
+
+/* ── Note list ────────────────────────────────────── */
+
+#note-list-section {
+    width: 32;
+    min-width: 24;
+    border-right: solid $border;
+    background: $bg-panel;
+    layout: vertical;
+}
+
+#note-list-title {
+    color: $accent;
+    text-style: bold;
+    padding: 1 1 0 1;
+    height: 2;
+}
+
+NoteList {
+    background: $bg-panel;
+    scrollbar-color: $border;
+    height: 1fr;
+    padding: 0 1;
+}
+
+NoteList > ListItem {
+    background: $bg-panel;
+    padding: 0;
+}
+
+NoteList > ListItem:hover {
+    background: $bg-raised;
+}
+
+NoteList > ListItem.--highlight {
+    background: $bg-raised;
+}
+
+NoteList:focus > ListItem.--highlight {
+    background: $accent-dim;
+}
+
+.note-item {
+    layout: vertical;
+    padding: 1 0;
+    border-bottom: solid $border;
+}
+
+.note-item-title {
+    color: $text-bright;
+    text-style: bold;
+}
+
+.note-item-meta {
+    color: $text-dim;
+    text-style: none;
+}
+
+.status-done {
+    color: $done;
+}
+
+.status-pending {
+    color: $enriching;
+}
+
+/* ── Note viewer ──────────────────────────────────── */
+
+#viewer-section {
+    width: 1fr;
+    layout: vertical;
+    background: $bg;
+    overflow: auto;
+}
+
+#viewer-title {
+    color: $accent;
+    text-style: bold;
+    padding: 1 2 0 2;
+    height: 2;
+}
+
+NoteViewer {
+    layout: vertical;
+    height: 1fr;
+    overflow-y: auto;
+}
+
+#viewer-markdown {
+    padding: 0 2 1 2;
+    height: auto;
+    color: $text;
+    background: $bg;
+}
+
+#viewer-metadata {
+    height: auto;
+    min-height: 6;
+    border-top: solid $border;
+    padding: 1 2;
+    background: $bg-panel;
+    margin-top: 1;
+}
+
+#viewer-metadata-title {
+    color: $accent-dim;
+    text-style: bold;
+    margin-bottom: 1;
+}
+
+#viewer-metadata DataTable {
+    background: $bg-panel;
+    color: $text;
+    height: auto;
+}
+
+#viewer-metadata DataTable > .datatable--header {
+    background: $bg-raised;
+    color: $accent-dim;
+    text-style: bold;
+}
+
+#viewer-metadata DataTable > .datatable--cursor {
+    background: $bg-raised;
+}
+
+#viewer-empty {
+    color: $text-dim;
+    padding: 4 2;
+    content-align: center middle;
+    height: 1fr;
+}
+
+/* ── Compose pane ─────────────────────────────────── */
+
+#compose-header {
+    color: $accent;
+    text-style: bold;
+    padding: 0 2;
+    height: 1;
+    background: $bg-raised;
+    border-bottom: solid $border;
+    content-align: left middle;
+}
+
+ComposePane {
+    layout: vertical;
+    padding: 0;
+    background: $bg;
+}
+
+#compose-textarea {
+    background: $bg;
+    color: $text-bright;
+    border: none;
+    padding: 1 2;
+    height: 6;
+    scrollbar-color: $border;
+}
+
+#compose-textarea:focus {
+    border: none;
+    outline: none;
+}
+
+#compose-hint {
+    color: $text-dim;
+    padding: 0 2;
+    height: 1;
+}
+
+#compose-tag-bar {
+    color: $accent;
+    padding: 0 2;
+    height: 1;
+    background: $bg-raised;
+    border-top: solid $border;
+}
+
+/* ── Status bar ───────────────────────────────────── */
+
+StatusBar {
+    height: 1;
+    background: $bg-raised;
+    border-top: solid $border;
+    layout: horizontal;
+    padding: 0 1;
+    color: $text-dim;
+}
+
+#status-app {
+    color: $accent;
+    text-style: bold;
+    width: auto;
+    margin-right: 2;
+}
+
+#status-provider {
+    width: auto;
+    margin-right: 2;
+}
+
+#status-notes-count {
+    width: auto;
+    margin-right: 2;
+}
+
+#status-enriching {
+    color: $enriching;
+    width: auto;
+}
+
+/* ── Search modal ─────────────────────────────────── */
+
+SearchScreen {
+    align: center middle;
+    background: rgba(0, 0, 0, 0.7);
+}
+
+#search-container {
+    width: 60;
+    min-width: 40;
+    max-height: 26;
+    background: $bg-panel;
+    border: solid $accent-dim;
+    padding: 1 2;
+    layout: vertical;
+}
+
+#search-title {
+    color: $accent;
+    text-style: bold;
+    margin-bottom: 1;
+}
+
+#search-input {
+    background: $bg-raised;
+    color: $text-bright;
+    border: solid $border;
+    margin-bottom: 1;
+}
+
+#search-input:focus {
+    border: solid $accent-dim;
+}
+
+#search-results {
+    height: 16;
+    background: $bg-panel;
+    scrollbar-color: $border;
+}
+
+#search-results > ListItem {
+    background: $bg-panel;
+    padding: 0;
+}
+
+#search-results > ListItem:hover {
+    background: $bg-raised;
+}
+
+#search-results:focus > ListItem.--highlight {
+    background: $accent-dim;
+}
+
+#search-hint {
+    color: $text-dim;
+    height: 1;
+    margin-top: 1;
+}
+
+/* ── Markdown rendering ───────────────────────────── */
+
+Markdown {
+    background: $bg;
+    color: $text;
+    padding: 0;
+    margin: 0;
+}
+
+MarkdownH1 {
+    color: $text-bright;
+    text-style: bold;
+    border-bottom: solid $border;
+    margin-bottom: 1;
+}
+
+MarkdownH2 {
+    color: $text-bright;
+    text-style: bold;
+    margin-top: 1;
+}
+
+MarkdownH3 {
+    color: $accent-dim;
+    text-style: bold;
+}
+
+MarkdownCode {
+    background: $bg-raised;
+    color: $accent;
+}
+
+MarkdownFence {
+    background: $bg-raised;
+    color: $text;
+    border: solid $border;
+    padding: 0 1;
+}
+
+/* ── Scrollbars ───────────────────────────────────── */
+
+ScrollBar {
+    background: $bg-panel;
+    color: $border;
+}
+
+ScrollBar:hover {
+    color: $accent-dim;
+}
+
+/* ── Loading indicator ────────────────────────────── */
+
+LoadingIndicator {
+    color: $enriching;
+}
