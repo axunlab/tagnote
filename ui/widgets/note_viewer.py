@@ -18,29 +18,29 @@ class NoteViewer(Widget):
 
     def compose(self) -> ComposeResult:
         yield Static("Select a note to view.", id="viewer-empty")
+        yield Markdown("", id="viewer-markdown")
+        with Widget(id="viewer-metadata"):
+            yield Label("— Metadata —", id="viewer-metadata-title")
+            yield DataTable(id="viewer-metadata-table", show_cursor=False)
+
+    def on_mount(self) -> None:
+        self.query_one("#viewer-markdown").display = False
+        self.query_one("#viewer-metadata").display = False
 
     def load_note(self, note: Note) -> None:
         self._current_note = note
         self._render_note(note)
 
     def _render_note(self, note: Note) -> None:
-        # Remove all existing children
-        for child in list(self.children):
-            child.remove()
+        self.query_one("#viewer-empty").display = False
+        self.query_one("#viewer-markdown").display = True
+        self.query_one("#viewer-metadata").display = True
 
-        # Markdown body
         body = note.body.strip() or "_No content._"
-        md = Markdown(body, id="viewer-markdown")
-        self.mount(md)
+        self.query_one("#viewer-markdown", Markdown).update(body)
 
-        # Metadata section
-        meta = Widget(id="viewer-metadata")
-        self.mount(meta)
-
-        title_label = Label("— Metadata —", id="viewer-metadata-title")
-        meta.mount(title_label)
-
-        table = DataTable(id="viewer-metadata-table", show_cursor=False)
+        table = self.query_one("#viewer-metadata-table", DataTable)
+        table.clear(columns=True)
         table.add_columns("Field", "Value")
 
         rows = [
@@ -58,8 +58,6 @@ class NoteViewer(Widget):
             for i, ap in enumerate(note.action_points):
                 label = "Action" if i == 0 else ""
                 table.add_row(label, f"• {ap}")
-
-        meta.mount(table)
 
     def update_enrichment(self, note: Note) -> None:
         if self._current_note and self._current_note.id == note.id:

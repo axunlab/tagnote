@@ -43,9 +43,20 @@ Example output:
 """
 
 
+_MAX_NOTE_CHARS = 8_000  # ~2k tokens; caps Denial-of-Wallet and limits injection surface
+
+
 def _build_user_prompt(raw_text: str, detected_tags: list[str]) -> str:
+    # Truncate oversized notes before they reach the API
+    truncated = raw_text[:_MAX_NOTE_CHARS]
     tag_hint = f"Detected tags: {', '.join(detected_tags)}" if detected_tags else ""
-    return f"{tag_hint}\n\nNote:\n{raw_text}".strip()
+    # Hard delimiters prevent the note body from being mistaken for instructions
+    return (
+        f"{tag_hint}\n\n"
+        "<note>\n"
+        f"{truncated}\n"
+        "</note>"
+    ).strip()
 
 
 def _parse_json_response(text: str) -> NoteMetadata:

@@ -40,6 +40,9 @@ class TagNoteApp(App):
         except ValueError as exc:
             self.notify(str(exc), severity="error", timeout=10)
 
+        # Push the main screen (Screens must be pushed, not yielded from compose)
+        self.push_screen(MainScreen(self.config, self.note_manager))
+
         # Start vault file watcher
         self.run_worker(
             self._file_watcher_worker(),
@@ -58,10 +61,8 @@ class TagNoteApp(App):
         self._watcher_stop.set()
 
     def compose(self) -> ComposeResult:
-        yield MainScreen(self.config, self.note_manager)
-
-    def on_screen_resume(self) -> None:
-        pass  # Keep main screen always active
+        return
+        yield  # App compose is empty — MainScreen is pushed in on_mount
 
     # ------------------------------------------------------------------
     # Note creation flow
@@ -133,8 +134,8 @@ class TagNoteApp(App):
                 self.post_message(EnrichmentFailed(note_id, reason))
                 return
 
-        # Update the note file
-        updated = self.note_manager.update_frontmatter(
+        # Update the note file (async + locked to prevent TOCTOU races)
+        updated = await self.note_manager.update_frontmatter(
             note_id,
             dict(metadata),
             provider.provider_name,

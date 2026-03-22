@@ -4,19 +4,45 @@ from pathlib import Path
 
 from textual.app import ComposeResult
 from textual.binding import Binding
-from textual.screen import Screen
+from textual.screen import Screen, ModalScreen
+from textual.widget import Widget
 from textual.widgets import Label
 from textual.containers import Vertical, Horizontal
 
 from config import AppConfig
 from core.note_manager import NoteManager
 from models.note import Note
-from messages.events import NoteCreated, NoteUpdated, EnrichmentComplete, EnrichmentFailed, FileChanged
+from messages.events import NoteCreated, NoteUpdated, EnrichmentComplete, EnrichmentFailed, FileChanged, NoteDeleted
 from ui.widgets.folder_tree import FolderTree
 from ui.widgets.note_list import NoteList, NoteListItem
 from ui.widgets.compose_pane import ComposePane
 from ui.widgets.note_viewer import NoteViewer
 from ui.widgets.status_bar import StatusBar
+
+
+class _ConfirmDelete(ModalScreen[bool]):
+    """Simple yes/no confirmation before deleting a note."""
+
+    BINDINGS = [
+        Binding("y", "confirm", "Yes", show=True),
+        Binding("n", "cancel", "No", show=True),
+        Binding("escape", "cancel", "Cancel", show=False),
+    ]
+
+    def __init__(self, title: str) -> None:
+        super().__init__()
+        self._title = title
+
+    def compose(self) -> ComposeResult:
+        with Widget(id="confirm-box"):
+            yield Label(f"Delete  \"{self._title}\"?", id="confirm-msg")
+            yield Label("Press  Y  to confirm  or  N  to cancel.", id="confirm-hint")
+
+    def action_confirm(self) -> None:
+        self.dismiss(True)
+
+    def action_cancel(self) -> None:
+        self.dismiss(False)
 
 
 class MainScreen(Screen):
@@ -25,6 +51,7 @@ class MainScreen(Screen):
     BINDINGS = [
         Binding("ctrl+p", "search", "Search", show=True),
         Binding("ctrl+n", "focus_compose", "New note", show=True),
+        Binding("d", "delete_note", "Delete note", show=True),
         Binding("f1", "focus_tree", "Folders", show=False),
         Binding("tab", "cycle_focus", "Next panel", show=False),
         Binding("o", "open_in_editor", "Open in editor", show=False),
@@ -61,7 +88,7 @@ class MainScreen(Screen):
 
         # Compose section
         with Vertical(id="compose-section"):
-            yield Label("COMPOSE  ·  Ctrl+Enter to save  ·  Ctrl+P to search", id="compose-header")
+            yield Label("COMPOSE  ·  Ctrl+S to save  ·  Ctrl+P to search", id="compose-header")
             yield ComposePane(self.config, id="compose-pane")
 
         yield StatusBar(f"{provider}/{model}", id="status-bar")
@@ -197,3 +224,30 @@ class MainScreen(Screen):
             ta = compose.query_one("#compose-textarea")
             ta.load_text(self._selected_note.body)
             compose.focus_input()
+
+    def action_delete_note(self) -> None:
+        if not self._selected_note:
+            self.notify("No note selected.", severity="warning")
+            return
+        note = self._selected_note
+        self.app.push_screen(
+            _ConfirmDelete(note.display_title),
+            callback=lambda confirmed: self._do_delete(note.id) if confirmed else None,
+        )
+
+    def _do_delete(self, note_id: str) -> None:
+        deleted = self.note_manager.delete_note(note_id)
+        if deleted:
+            self._selected_note = None
+            viewer = self.query_one(NoteViewer)
+            viewer.query_one("#viewer-empty").display = True
+            viewer.query_one("#viewer-markdown").display = False
+            viewer.query_one("#viewer-metadata").display = False
+            self._load_notes(self._current_folder)
+            self.post_message(NoteDeleted(note_id))
+            self.notify("Note deleted.", severity="information", timeout=2)
+        else:
+            self.notify("Could not delete note.", severity="error")
+
+    def on_note_deleted(self, _event: NoteDeleted) -> None:
+        self._load_notes(self._current_folder)

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from textual.app import ComposeResult
 from textual.binding import Binding
+from textual.events import Key
 from textual.message import Message
 from textual.widget import Widget
 from textual.widgets import TextArea, Label
@@ -11,11 +12,22 @@ from core.tag_parser import extract_tags, resolve_folder
 from config import AppConfig
 
 
+class _NoteTextArea(TextArea):
+    """TextArea that intercepts Ctrl+Enter before TextArea's own key handler."""
+
+    async def _on_key(self, event: Key) -> None:
+        if event.key == "ctrl+s":
+            event.prevent_default()
+            event.stop()
+            self.post_message(ComposePane.SaveRequested(self.text))
+            return
+        await super()._on_key(event)
+
+
 class ComposePane(Widget):
     """Note input area with live tag detection."""
 
     BINDINGS = [
-        Binding("ctrl+enter", "save_note", "Save note", show=True),
         Binding("escape", "clear", "Clear", show=True),
     ]
 
@@ -27,7 +39,7 @@ class ComposePane(Widget):
         self.config = config
 
     def compose(self) -> ComposeResult:
-        yield TextArea(
+        yield _NoteTextArea(
             "",
             id="compose-textarea",
             language="markdown",
@@ -36,7 +48,7 @@ class ComposePane(Widget):
             soft_wrap=True,
         )
         yield Label(
-            "Type your note. Use #tags to organise. Ctrl+Enter to save.",
+            "Type your note. Use #tags to organise. Ctrl+S to save.",
             id="compose-hint",
         )
         yield Label("", id="compose-tag-bar")
@@ -58,10 +70,10 @@ class ComposePane(Widget):
             bar.update("  No tags detected")
 
     def get_text(self) -> str:
-        return self.query_one("#compose-textarea", TextArea).text
+        return self.query_one("#compose-textarea", _NoteTextArea).text
 
     def clear_text(self) -> None:
-        ta = self.query_one("#compose-textarea", TextArea)
+        ta = self.query_one("#compose-textarea", _NoteTextArea)
         ta.clear()
         bar = self.query_one("#compose-tag-bar", Label)
         bar.update("")
@@ -71,11 +83,8 @@ class ComposePane(Widget):
     def action_clear(self) -> None:
         self.clear_text()
 
-    def action_save_note(self) -> None:
-        self.post_message(self.SaveRequested(self.get_text()))
-
     def focus_input(self) -> None:
-        self.query_one("#compose-textarea", TextArea).focus()
+        self.query_one("#compose-textarea", _NoteTextArea).focus()
 
     class SaveRequested(Message):
         def __init__(self, text: str) -> None:

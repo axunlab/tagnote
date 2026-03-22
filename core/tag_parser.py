@@ -6,6 +6,22 @@ from pathlib import Path
 
 _TAG_RE = re.compile(r"#([a-zA-Z][a-zA-Z0-9_-]*)")
 
+# Only allow safe folder name segments: alphanumeric, hyphens, underscores
+_SAFE_SEGMENT_RE = re.compile(r"^[a-zA-Z0-9_-]+$")
+
+
+def _sanitize_folder(folder: str) -> str:
+    """Ensure each path segment is safe and cannot escape the vault root."""
+    safe_parts = []
+    for part in Path(folder).parts:
+        # Reject absolute paths, traversal components, and unsafe characters
+        if part in ("", ".", "..") or part.startswith("/"):
+            continue
+        if not _SAFE_SEGMENT_RE.match(part):
+            part = re.sub(r"[^a-zA-Z0-9_-]", "", part) or "general"
+        safe_parts.append(part)
+    return "/".join(safe_parts) if safe_parts else "general"
+
 
 def extract_tags(text: str) -> list[str]:
     """Return deduplicated, lowercased tag names (without '#') from text."""
@@ -27,8 +43,10 @@ def resolve_folder(tags: list[str], rules: list[tuple[str, str]]) -> str:
             if m:
                 folder = template
                 for i, group in enumerate(m.groups(), start=1):
-                    folder = folder.replace(f"{{{i}}}", group)
-                return folder
+                    # Sanitize each captured group before interpolation
+                    safe_group = re.sub(r"[^a-zA-Z0-9_-]", "", group or "") or "general"
+                    folder = folder.replace(f"{{{i}}}", safe_group)
+                return _sanitize_folder(folder)
     return "general"
 
 

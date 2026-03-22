@@ -1,12 +1,26 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from dotenv import load_dotenv
 
 load_dotenv()
+
+
+def _validate_ollama_host(host: str) -> str:
+    """Allow only http/https to localhost or 127.0.0.1 or explicitly allowlisted hosts."""
+    allowed = re.compile(
+        r"^https?://(localhost|127\.0\.0\.1)(:\d{1,5})?$", re.IGNORECASE
+    )
+    if not allowed.match(host.rstrip("/")):
+        raise ValueError(
+            f"OLLAMA_HOST {host!r} is not allowed. "
+            "Only http(s)://localhost or http(s)://127.0.0.1 are permitted."
+        )
+    return host.rstrip("/")
 
 _HERE = Path(__file__).parent
 
@@ -45,7 +59,9 @@ class AppConfig:
         default_factory=lambda: os.getenv("ANTHROPIC_API_KEY", "")
     )
     ollama_host: str = field(
-        default_factory=lambda: os.getenv("OLLAMA_HOST", "http://localhost:11434")
+        default_factory=lambda: _validate_ollama_host(
+            os.getenv("OLLAMA_HOST", "http://localhost:11434")
+        )
     )
     ai_fallback_to_claude: bool = field(
         default_factory=lambda: os.getenv("AI_FALLBACK_TO_CLAUDE", "false").lower() == "true"

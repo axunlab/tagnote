@@ -40,3 +40,9 @@ class EnrichmentFailed(Message):
         super().__init__()
         self.note_id = note_id
         self.reason = reason
+
+
+class NoteDeleted(Message):
+    def __init__(self, note_id: str) -> None:
+        super().__init__()
+        self.note_id = note_id

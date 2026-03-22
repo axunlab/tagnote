@@ -400,6 +400,32 @@ ScrollBar:hover {
     color: $accent-dim;
 }
 
+/* ── Delete confirm modal ─────────────────────────── */
+
+_ConfirmDelete {
+    align: center middle;
+    background: rgba(0, 0, 0, 0.75);
+}
+
+#confirm-box {
+    width: 50;
+    height: auto;
+    background: $bg-panel;
+    border: solid $error;
+    padding: 2 3;
+    layout: vertical;
+}
+
+#confirm-msg {
+    color: $text-bright;
+    text-style: bold;
+    margin-bottom: 1;
+}
+
+#confirm-hint {
+    color: $text-dim;
+}
+
 /* ── Loading indicator ────────────────────────────── */
 
 LoadingIndicator {

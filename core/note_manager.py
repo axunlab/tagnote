@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import secrets
 from datetime import datetime, timezone
 from pathlib import Path
@@ -51,8 +52,9 @@ def _parse_post(path: Path) -> Note:
 class NoteManager:
     def __init__(self, config: AppConfig) -> None:
         self.config = config
-        self.vault = config.vault_path
+        self.vault = config.vault_path.resolve()
         self.vault.mkdir(parents=True, exist_ok=True)
+        self._update_lock = asyncio.Lock()
 
     # ------------------------------------------------------------------
     # Create
@@ -66,7 +68,9 @@ class NoteManager:
         date = _now_date()
         time = _now_time()
 
-        folder_path = self.vault / folder
+        folder_path = (self.vault / folder).resolve()
+        if not str(folder_path).startswith(str(self.vault)):
+            raise ValueError(f"Resolved folder escapes vault: {folder_path}")
         folder_path.mkdir(parents=True, exist_ok=True)
 
         filename = make_filename(date, note_id)
@@ -113,7 +117,12 @@ class NoteManager:
     def list_notes(self, folder: Optional[str] = None) -> list[Note]:
         """List notes sorted by modification time, newest first."""
         notes: list[Note] = []
-        search_root = self.vault / folder if folder else self.vault
+        if folder:
+            search_root = (self.vault / folder).resolve()
+            if not str(search_root).startswith(str(self.vault)):
+                return []
+        else:
+            search_root = self.vault
         for path in sorted(search_root.rglob("*.md"), key=lambda p: p.stat().st_mtime, reverse=True):
             try:
                 notes.append(_parse_post(path))
@@ -149,33 +158,52 @@ class NoteManager:
     # Update
     # ------------------------------------------------------------------
 
-    def update_frontmatter(self, note_id: str, data: dict, provider_name: str) -> Optional[Note]:
-        """Merge enrichment data into a note's frontmatter and rename file if title changed."""
+    async def update_frontmatter(self, note_id: str, data: dict, provider_name: str) -> Optional[Note]:
+        """Merge enrichment data into a note's frontmatter and rename file if title changed.
+
+        Serialised with an asyncio.Lock to prevent concurrent enrichment workers from
+        racing on the same note file (TOCTOU: get_note → rename → write).
+        """
+        async with self._update_lock:
+            note = self.get_note(note_id)
+            if note is None:
+                return None
+
+            post = frontmatter.load(str(note.path))
+            post.metadata.update(data)
+            post.metadata["enriched"] = True
+            post.metadata["enriched_at"] = datetime.now(timezone.utc).isoformat()
+            post.metadata["ai_provider"] = provider_name
+
+            # Rename to slug-based filename if title is available
+            new_path = note.path
+            new_title = data.get("title", "")
+            if new_title:
+                slug = make_slug(new_title)
+                # Use only the stored date if it matches YYYY-MM-DD; otherwise use today
+                raw_date = str(post.metadata.get("date", ""))
+                import re as _re
+                date = raw_date if _re.fullmatch(r"\d{4}-\d{2}-\d{2}", raw_date) else _now_date()
+                new_filename = make_filename(date, slug)
+                new_path = note.path.parent / new_filename
+                # Confirm rename target stays within the vault
+                if not str(new_path.resolve()).startswith(str(self.vault)):
+                    new_path = note.path  # abort rename, write in place
+                elif new_path != note.path and not new_path.exists():
+                    note.path.rename(new_path)
+
+            with open(new_path, "wb") as f:
+                frontmatter.dump(post, f)
+
+            return _parse_post(new_path)
+
+    def delete_note(self, note_id: str) -> bool:
+        """Delete a note file by ID. Returns True if deleted."""
         note = self.get_note(note_id)
         if note is None:
-            return None
-
-        post = frontmatter.load(str(note.path))
-        post.metadata.update(data)
-        post.metadata["enriched"] = True
-        post.metadata["enriched_at"] = datetime.now(timezone.utc).isoformat()
-        post.metadata["ai_provider"] = provider_name
-
-        # Rename to slug-based filename if title is available
-        new_path = note.path
-        new_title = data.get("title", "")
-        if new_title:
-            slug = make_slug(new_title)
-            date = post.metadata.get("date", _now_date())
-            new_filename = make_filename(date, slug)
-            new_path = note.path.parent / new_filename
-            if new_path != note.path and not new_path.exists():
-                note.path.rename(new_path)
-
-        with open(new_path, "wb") as f:
-            frontmatter.dump(post, f)
-
-        return _parse_post(new_path)
+            return False
+        note.path.unlink(missing_ok=True)
+        return True
 
     # ------------------------------------------------------------------
     # Vault structure
